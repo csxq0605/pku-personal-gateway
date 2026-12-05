@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PKU 个人网关</title>
+  <link rel="stylesheet" href="/personal/style.css">
+  <script src="/personal/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="/personal" aria-label="PKU 个人网关首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>PKU <small>个人网关</small></span>
+      </a>
+      <div class="masthead-actions">
+        <span class="status-pill" id="hostStatus">本机运行</span>
+        <a class="text-link" href="/dashboard">高级设置 ↗</a>
+        <button class="quiet" id="logout" type="button" hidden>退出</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <form class="card sign-in" id="login" hidden>
+      <h1>登录个人网关</h1>
+      <p class="muted">输入面板密码，管理本机模型和 API 密钥。</p>
+      <label>面板密码
+        <input id="password" type="password" required autocomplete="current-password">
+      </label>
+      <p class="hint" id="defaultPassword" hidden>首次启动的默认面板密码为 <code>admin</code>。</p>
+      <p class="notice error" id="loginError" role="alert" hidden></p>
+      <button class="primary" type="submit">登录</button>
+    </form>
+
+    <div id="workspace" hidden>
+      <nav class="nav-tabs" aria-label="网关功能">
+        <button type="button" data-page="models" aria-current="page">模型设置</button>
+        <button type="button" data-page="access">密钥与接入</button>
+        <button type="button" data-page="usage">用量</button>
+      </nav>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <section id="page-models" aria-labelledby="modelsTitle">
+        <div class="page-heading">
+          <div>
+            <h1 id="modelsTitle">模型设置</h1>
+            <p class="muted">决定客户端的下一次请求使用哪个模型和哪些参数。</p>
+          </div>
+          <label class="scope">配置对象<select id="scope"></select></label>
+        </div>
+        <div class="columns model-columns">
+          <form class="card" id="profileForm">
+            <div class="card-title">
+              <h2>请求参数</h2>
+              <span class="subtle-pill" id="scopeBadge">全局默认</span>
+            </div>
+            <div id="inheritRow" class="inherit-row" hidden>
+              <label class="inline"><input type="checkbox" id="inherit">继承全局设置</label>
+              <small>取消后，可以给这把密钥单独设置模型和提示词。</small>
+            </div>
+
+            <fieldset id="controls">
+              <div class="form-grid">
+                <label for="model">模型<select id="model"></select></label>
+                <label for="context">上下文窗口
+                  <input id="context" list="windows" placeholder="跟随请求或模型默认" maxlength="12" autocomplete="off">
+                  <datalist id="windows"></datalist>
+                </label>
+                <label for="thinking">思考模式
+                  <select id="thinking">
+                    <option value="">跟随客户端</option>
+                    <option value="on">开启思考</option>
+                    <option value="off">关闭思考</option>
+                  </select>
+                </label>
+                <label for="effort">思考强度<select id="effort"></select></label>
+              </div>
+              <p class="hint model-info" id="modelInfo"></p>
+              <details id="promptDetails" class="disclosure">
+                <summary><span>系统提示词</span><small id="promptSummary"></small></summary>
+                <div class="prompt-fields">
+                  <label for="system_mode">基础提示词
+                    <select id="system_mode">
+                      <option value="">保留客户端与网关规则</option>
+                      <option value="replace">替换基础提示词</option>
+                      <option value="omit">省略基础提示词</option>
+                    </select>
+                  </label>
+                  <label for="system" id="systemLabel" hidden>替换内容
+                    <textarea id="system" maxlength="24000" rows="4"></textarea>
+                  </label>
+                  <div class="form-grid">
+                    <label for="prefix">前缀<textarea id="prefix" maxlength="12000" rows="3" placeholder="加在基础提示词前"></textarea></label>
+                    <label for="suffix">后缀<textarea id="suffix" maxlength="12000" rows="3" placeholder="加在基础提示词后"></textarea></label>
+                  </div>
+                  <p class="hint">发送顺序为前缀、基础提示词、后缀。用户消息和工具结果仍按原协议发送。</p>
+                </div>
+              </details>
+            </fieldset>
+            <footer class="card-actions">
+              <span class="hint" id="saveState">修改后保存</span>
+              <button class="primary" id="save" type="submit">保存设置</button>
+            </footer>
+          </form>
+          <aside class="card context-card" aria-labelledby="savedTitle">
+            <div class="card-title"><h2 id="savedTitle">当前生效</h2></div>
+            <dl class="state-list">
+              <div><dt>配置来源</dt><dd id="savedScope">全局默认</dd></div>
+              <div><dt>模型</dt><dd id="savedModel">跟随客户端</dd></div>
+              <div><dt>上下文窗口</dt><dd id="savedContext">随模型和请求</dd></div>
+              <div><dt>思考</dt><dd id="savedThinking">跟随客户端</dd></div>
+              <div><dt>系统提示词</dt><dd id="savedPrompt">沿用原规则</dd></div>
+            </dl>
+            <div class="side-note">
+              <p>同一个客户端可沿用原地址和密钥。在这里换模型并保存即可。</p>
+              <button type="button" class="text-button" data-open-page="access">查看接入地址 →</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="page-access" aria-labelledby="accessTitle" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="accessTitle">密钥与接入</h1>
+            <p class="muted">创建本机密钥，再把地址和密钥填到使用的客户端。</p>
+          </div>
+          <button class="primary" id="newKey" type="button">新建密钥</button>
+        </div>
+        <div id="accountHint" class="setup-note" hidden>
+          <div><strong id="accountTitle"></strong><p id="accountText" class="hint"></p></div>
+          <a class="button" href="/dashboard?tab=accounts">管理 Qoder 账号 ↗</a>
+        </div>
+        <div class="columns access-columns">
+          <section class="card" aria-labelledby="keysTitle">
+            <div class="card-title">
+              <h2 id="keysTitle">本机密钥</h2>
+              <span id="keyCount" class="hint"></span>
+            </div>
+            <form id="keyForm" class="key-form" hidden>
+              <label for="keyName">密钥名称
+                <input id="keyName" placeholder="例如 日常问答" maxlength="80" required>
+              </label>
+              <p class="hint">名称只用于识别配置和用量，可以任意填写。</p>
+              <div class="form-actions">
+                <button class="quiet" id="cancelKey" type="button">取消</button>
+                <button class="primary" id="issue" type="submit">创建密钥</button>
+              </div>
+            </form>
+            <div id="issued" class="issued" hidden>
+              <div><strong>新密钥已创建</strong><p class="hint">复制后填入客户端的 API Key 字段。</p></div>
+              <code id="secret"></code>
+              <div class="form-actions">
+                <button class="quiet" id="hide" type="button">收起</button>
+                <button id="copy" type="button" class="primary">复制密钥</button>
+              </div>
+            </div>
+            <div id="keyEmpty" class="empty">
+              <strong>还没有本机密钥</strong>
+              <p>每个客户端可以用自己的密钥，方便单独切换模型和查看用量。</p>
+            </div>
+            <ul id="keyRows" class="key-list" aria-label="已配置密钥"></ul>
+          </section>
+          <section class="card" aria-labelledby="endpointsTitle">
+            <div class="card-title"><h2 id="endpointsTitle">接入地址</h2></div>
+            <div class="endpoint">
+              <div class="endpoint-heading"><strong>OpenAI 兼容</strong><button type="button" class="quiet" data-copy="openai">复制地址</button></div>
+              <code id="openai"></code>
+              <p class="hint">适用于 Chat Completions 和 Responses。</p>
+            </div>
+            <div class="endpoint">
+              <div class="endpoint-heading"><strong>Anthropic 兼容</strong><button type="button" class="quiet" data-copy="anthropic">复制地址</button></div>
+              <code id="anthropic"></code>
+              <p class="hint">适用于 Messages。客户端会拼接 <code>/v1/messages</code>。</p>
+            </div>
+            <details class="disclosure access-help">
+              <summary><span>客户端填哪些字段</span></summary>
+              <dl class="state-list">
+                <div><dt>Base URL</dt><dd>复制对应协议的地址</dd></div>
+                <div><dt>API Key</dt><dd>使用这里创建的本机密钥</dd></div>
+                <div><dt>Model</dt><dd>选择目录中的模型名</dd></div>
+              </dl>
+            </details>
+          </section>
+        </div>
+      </section>
+
+      <section id="page-usage" aria-labelledby="usageTitle" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="usageTitle">用量</h1>
+            <p class="muted">从本机日志查看请求、Credits 和 token。余额以官方账单为准。</p>
+          </div>
+          <div class="filters">
+            <label for="range">时间范围
+              <select id="range">
+                <option value="today">今天</option>
+                <option value="week">本周</option>
+                <option value="month">本月</option>
+                <option value="">全部</option>
+              </select>
+            </label>
+            <button type="button" id="refresh">刷新</button>
+          </div>
+        </div>
+        <dl class="metrics" id="usageTotals" hidden>
+          <div><dt>已记录请求</dt><dd id="totalRequests"></dd></div>
+          <div><dt>Credits</dt><dd id="totalCredits"></dd></div>
+          <div><dt>输入 token</dt><dd id="totalInput"></dd></div>
+          <div><dt>缓存读取 token</dt><dd id="totalCache"></dd></div>
+        </dl>
+        <div class="card">
+          <div class="card-title"><h2>按密钥汇总</h2><span class="hint" id="usageTime"></span></div>
+          <div id="usageEmpty" class="empty">
+            <strong>当前范围没有用量记录</strong>
+            <p>通过网关发起请求后，记录会显示在这里。</p>
+          </div>
+          <div class="table" id="usageTable" hidden>
+            <table>
+              <thead><tr><th scope="col">密钥</th><th scope="col">请求</th><th scope="col">Credits</th><th scope="col">输入</th><th scope="col">缓存读取</th><th scope="col">输出</th><th scope="col">主要模型</th></tr></thead>
+              <tbody id="usageRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+    <noscript><p class="notice error">个人网关面板需要启用 JavaScript。</p></noscript>
+  </main>
+</body>
+</html>
