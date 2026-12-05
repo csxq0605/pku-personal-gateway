@@ -299,6 +299,7 @@ def exclusive_realm(model_id):
 
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from urllib.parse import urlparse, parse_qs
 
 
@@ -365,11 +366,14 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
     """
     allow_reuse_address = not IS_WINDOWS
 
-    if IS_WINDOWS:  # pragma: no cover - 平台分支
-        def server_bind(self):
+    def server_bind(self):
+        if IS_WINDOWS:
             self.socket.setsockopt(socket.SOL_SOCKET,
                                    socket.SO_EXCLUSIVEADDRUSE, 1)
-            super().server_bind()
+        # HTTPServer.server_bind() reverse-resolves the bound address before
+        # listen(). The address itself is enough metadata for our handlers.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def serve_http_server(server):

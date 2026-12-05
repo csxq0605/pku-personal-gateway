@@ -1,7 +1,8 @@
-"""Windows listener exclusion: atomic kernel bind, no probe/reuse fallback."""
+"""Listener exclusion, restart behavior and DNS-free binding."""
 import os
 import socket
 import sys
+from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _suite_head import bootstrap, check, declare_suite, finish
 P, A = bootstrap()
@@ -39,8 +40,10 @@ for reuse in (0, 1):
         finally:
             owner.close()
 
-server = P._ExclusiveHTTPServer(("127.0.0.1", 0), P.Handler)
+with patch("socket.getfqdn", side_effect=AssertionError("binding must not use reverse DNS")):
+    server = P._ExclusiveHTTPServer(("127.0.0.1", 0), P.Handler)
 port = server.server_port
+check("bound address supplies HTTP server metadata", server.server_name == "127.0.0.1" and port > 0)
 client = socket.create_connection(("127.0.0.1", port), timeout=2)
 accepted, _ = server.socket.accept()
 client.close()
@@ -63,7 +66,9 @@ if P.IS_WINDOWS:
     finally:
         intruder.close()
 else:
-    check("POSIX keeps TIME_WAIT reuse enabled", server.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR) == 1)
+    reuse = server.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
+    # Darwin exposes the option bit, which is nonzero but need not equal 1.
+    check("POSIX keeps TIME_WAIT reuse enabled", bool(reuse), reuse)
 server.server_close()
 reopened = P._ExclusiveHTTPServer(("127.0.0.1", port), P.Handler)
 check("closed listener can reopen without fallback", reopened.server_port == port)
